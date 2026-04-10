@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Vale's Shop NEGOCIO COMPLETO</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+body{font-family:Arial;background:#ffeef3;margin:0;padding:10px}
+.header{display:flex;align-items:center;background:#d63384;color:white;padding:10px}
+.logo{width:60px;height:60px;border-radius:50%;margin-right:10px}
+.card{background:white;margin:10px;padding:10px;border-radius:10px}
+input,button{padding:8px;margin:5px}
+
+.abc{
+position:fixed;
+bottom:0;
+width:100%;
+background:#d63384;
+display:flex;
+flex-wrap:wrap;
+justify-content:center
+}
+
+.letra{
+color:white;
+margin:3px;
+font-size:12px;
+cursor:pointer
+}
+</style>
+</head>
+
+<body>
+
+<div class="header">
+<img src="logo.png" class="logo">
+<h2>Vale's Shop NEGOCIO</h2>
+</div>
+
+<input id="nombre" placeholder="Nombre">
+<input id="monto" type="number" placeholder="Monto">
+<button onclick="agregarDeuda()">Agregar Deuda</button>
+
+<button onclick="exportar()">💾 Exportar</button>
+<input type="file" onchange="importar(event)">
+
+<div id="lista"></div>
+<canvas id="grafica"></canvas>
+
+<div class="abc" id="abc"></div>
+
+<script>
+let clientes = JSON.parse(localStorage.getItem("clientes"))||[];
+
+function guardar(){
+ localStorage.setItem("clientes", JSON.stringify(clientes));
+ mostrar();
+}
+
+function fecha(){
+ return new Date().toLocaleString();
+}
+
+// 🔤 ABC
+"ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("").forEach(l=>{
+ let s=document.createElement("span");
+ s.textContent=l;
+ s.className="letra";
+ s.onclick=()=>filtrar(l);
+ abc.appendChild(s);
+});
+
+// ➕ AGREGAR DEUDA
+function agregarDeuda(){
+ let n=nombre.value;
+ let m=+monto.value;
+ if(!n||!m)return;
+
+ let ex=clientes.find(c=>c.n==n);
+
+ if(ex){
+  ex.total+=m;
+  ex.restante+=m;
+  ex.mov.push({tipo:"DEUDA",m,f:fecha()});
+ }else{
+  clientes.push({
+   n,
+   total:m,
+   abonado:0,
+   restante:m,
+   mov:[{tipo:"DEUDA",m,f:fecha()}]
+  });
+ }
+
+ ordenar();
+ guardar();
+}
+
+// 💸 ABONAR
+function abonar(i){
+ let v=+prompt("Abono:");
+ if(!v)return;
+
+ clientes[i].abonado+=v;
+ clientes[i].restante-=v;
+
+ clientes[i].mov.push({
+  tipo:"ABONO",
+  m:v,
+  f:fecha()
+ });
+
+ guardar();
+}
+
+// 🗑️ BORRAR
+function borrar(i){
+ if(confirm("Eliminar cliente?")){
+  clientes.splice(i,1);
+  guardar();
+ }
+}
+
+// 🔤 ORDENAR
+function ordenar(){
+ clientes.sort((a,b)=>a.n.localeCompare(b.n));
+}
+
+// 📋 MOSTRAR
+function mostrar(){
+ lista.innerHTML="";
+ clientes.forEach((c,i)=>{
+  lista.innerHTML+=`
+  <div class="card">
+  <b>${c.n}</b><br>
+  Total: $${c.total}<br>
+  Abonado: $${c.abonado}<br>
+  Restante: $${c.restante}<br>
+
+  <button onclick="abonar(${i})">💸 Abonar</button>
+  <button onclick="ticket(${i})">🧾 Ticket</button>
+  <button onclick="graf(${i})">📊 Gráfica</button>
+  <button onclick="borrar(${i})">🗑️</button>
+  </div>`;
+ });
+}
+
+// 🔍 FILTRAR
+function filtrar(l){
+ lista.innerHTML="";
+ clientes.filter(c=>c.n.toUpperCase().startsWith(l))
+ .forEach(c=>{
+  lista.innerHTML+=`<div class="card">${c.n} - $${c.restante}</div>`;
+ });
+}
+
+// 🧾 TICKET
+function ticket(i){
+ let c=clientes[i];
+ let w=window.open();
+
+ let html="<h2>Vale's Shop</h2><hr>";
+ html+=`<b>${c.n}</b><br><br>`;
+
+ c.mov.forEach(m=>{
+  html+=`${m.tipo} $${m.m}<br>${m.f}<br><br>`;
+ });
+
+ html+=`<hr>Restante: $${c.restante}`;
+
+ w.document.write(html);
+ w.print();
+}
+
+// 📊 GRÁFICA
+function graf(i){
+ let c=clientes[i];
+ let labels=[];
+ let data=[];
+
+ c.mov.forEach(m=>{
+  labels.push(m.tipo);
+  data.push(m.m);
+ });
+
+ new Chart(document.getElementById("grafica"),{
+  type:"bar",
+  data:{
+   labels:labels,
+   datasets:[{label:"Movimientos",data:data}]
+  }
+ });
+}
+
+// 💾 EXPORTAR
+function exportar(){
+ let blob=new Blob([JSON.stringify(clientes)],{type:"application/json"});
+ let a=document.createElement("a");
+ a.href=URL.createObjectURL(blob);
+ a.download="backup.json";
+ a.click();
+}
+
+// 📥 IMPORTAR
+function importar(e){
+ let file=e.target.files[0];
+ let reader=new FileReader();
+
+ reader.onload=function(){
+  clientes=JSON.parse(reader.result);
+  guardar();
+ }
+
+ reader.readAsText(file);
+}
+
+ordenar();
+mostrar();
+</script>
+
+</body>
+</html>
